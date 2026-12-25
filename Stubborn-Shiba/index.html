@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>柴犬的固執</title>
+<meta name="claude:search" content="直版手機小遊戲。一隻柴犬坐在騎樓地磚上不肯走，玩家是鏡頭外拉繩子的主人，看準柴犬分心的時機點「拉」按鈕，把牠帶回家。照片級真實畫面，黃色短影音字幕。Shiba Inu leash-pulling timing tap game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#17181a;color:#fff;font:500 16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden;display:grid;place-items:center;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:relative;height:100vh;height:100dvh;width:min(100vw,60vh);width:min(100vw,60dvh);overflow:hidden;background:#77787a;touch-action:manipulation}
+@media(max-width:600px) and (orientation:portrait){#stage{width:100vw}}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#top{position:absolute;inset:calc(env(safe-area-inset-top) + 14px) 14px auto;display:flex;gap:10px;align-items:center}
+.pill{flex:1;background:#1c1c1cb8;border-radius:24px;padding:7px 18px 11px}
+.pill div{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.bar{display:block;height:8px;border-radius:4px;background:#ffffff38;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:#ffe81f;border-radius:4px}
+#snd{width:48px;height:48px;border-radius:50%;background:#1c1c1cb8;display:grid;place-items:center;flex:none}
+#snd svg{width:24px}#snd[aria-pressed=false] .on{display:none}#snd[aria-pressed=true] .off{display:none}
+#cap{position:absolute;left:0;right:0;top:66%;margin:0;text-align:center;font-weight:900;font-size:min(11vw,6.4vh,46px);line-height:1.2;pointer-events:none}
+#cap span{position:relative;display:inline-block;color:#ffe81f;-webkit-text-stroke:7px #151515;paint-order:stroke fill;isolation:isolate}
+#cap span::before{content:attr(data-t);position:absolute;inset:0;z-index:-1;-webkit-text-stroke:15px #fff;color:#fff}
+#cap.pop span{animation:pop .22s}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.1)}}
+#ctl{position:absolute;inset:auto 16px calc(env(safe-area-inset-bottom) + 18px);display:grid;grid-template-columns:84px 1fr;gap:12px}
+#anger{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;background:#1c1c1cb8;border-radius:20px;padding:6px 16px}
+#anger i{background:#ff4a2e}
+#pull,#go{background:#ffe81f;color:#151515;font-weight:900;font-size:32px;border-radius:26px;min-height:84px;box-shadow:0 7px 0 #a88c00}
+#pull:active,#pull.dn,#go:active{transform:translateY(6px);box-shadow:0 1px 0 #a88c00}
+#snack{background:#fff;color:#3a2416;border-radius:26px;box-shadow:0 7px 0 #a9a39a;font-weight:900;line-height:1.2;padding:6px}
+#snack:active{transform:translateY(6px);box-shadow:0 1px 0 #a9a39a}
+#snack:disabled{opacity:.5;cursor:default}
+#snack svg{display:block;width:44px;margin:0 auto 2px}
+#menu{position:absolute;inset:auto 0 0;padding:70px 22px calc(env(safe-area-inset-bottom) + 24px);background:linear-gradient(#0000,#111c 25%,#111e);display:grid;gap:14px;text-align:center}
+#menu p{margin:0;font-size:17px;text-wrap:balance}
+#go{width:100%;min-height:72px;font-size:27px}
+#go:disabled{opacity:.7;cursor:default}
+#go.wait{opacity:1;color:#fff;background:linear-gradient(#a88c00,#a88c00) 0/0 100% no-repeat #3a3a3a;box-shadow:0 7px 0 #222;transform:none;animation:fill 3s linear forwards}
+#go.ready{animation:ready .35s ease-out}
+@keyframes fill{to{background-size:100% 100%}}
+@keyframes ready{40%{transform:scale(1.05)}}
+@media(max-height:700px){#cap{top:55%}#menu{padding-top:44px;gap:8px}}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#cap.pop span,#go.ready{animation:none}#go.wait{animation-timing-function:steps(3)}}
+</style></head><body>
+<main id="stage">
+<canvas id="cv" role="img" aria-label="一隻柴犬坐在騎樓地磚上，牽繩從項圈延伸到畫面下方"></canvas>
+<div id="top">
+  <div class="pill"><div><span id="left">離家 30 公尺</span><span id="time">0.0 秒</span></div><span class="bar"><i id="pb"></i></span></div>
+  <button id="snd" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="on" d="M15 8q4 4 0 8M18 5q7 7 0 14" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9l6 6m0-6l-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div>
+<h1 id="cap" aria-live="polite"><span data-t="柴犬的固執">柴犬的固執</span></h1>
+<div id="ctl" hidden>
+  <div id="anger"><span>柴柴火氣</span><span class="bar"><i id="ab"></i></span></div>
+  <button id="snack"><svg viewBox="0 0 44 24"><path d="M9 3a5 5 0 0 1 5 5h16a5 5 0 1 1 7 4 5 5 0 1 1-7 4H14a5 5 0 1 1-7-4A5 5 0 0 1 9 3z" fill="#c98343" stroke="#7a4a20" stroke-width="1.5"/></svg>零食 <span id="sn">3</span></button>
+  <button id="pull">拉！</button>
+</div>
+<div id="menu"><p id="msg">牠又不走了。臭臉時別硬拉，等牠分心、耳朵豎起來，再連點「拉」。</p><p id="best" hidden></p><button id="go">牽起繩子</button></div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i), cv=$('cv'), g=cv.getContext('2d'), R=Math.random;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), pick=a=>a[R()*a.length|0];
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+
+/* ---------- 地板：俯視貼圖，逐列投影成透視 ---------- */
+const T=128,TW=16,TL=12, floor=mk(TW*T,(TL+1)*T);
+{
+  const f=floor.getContext('2d'), grain=mk(256,256);
+  {const c=grain.getContext('2d'),d=c.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=R();d.data[i]=d.data[i+1]=d.data[i+2]=v<.5?0:255;d.data[i+3]=R()**3*105}c.putImageData(d,0,0)}
+  // 髒污：大片柔邊色塊，跨過循環邊界時補畫一份
+  const stain=(x,y,r,col)=>{for(const o of[-TL*T,0,TL*T]){const a=f.createRadialGradient(x,y+o,0,x,y+o,r);a.addColorStop(0,col);a.addColorStop(1,col.slice(0,7)+'00');f.fillStyle=a;f.fillRect(x-r,y+o-r,r*2,r*2)}};
+  const slab=(x,y,w,h,rgb,vary)=>{
+    const k=(R()-.5)*vary,e=(R()-.5)*7;
+    f.fillStyle=`rgb(${rgb.map((v,i)=>v+k+(i-1)*e)})`;f.beginPath();f.roundRect(x+2.5,y+2.5,w-5,h-5,3);f.fill();
+    f.save();f.clip();
+    f.globalAlpha=.6;f.drawImage(grain,-R()*100+x,-R()*100+y,Math.max(256,w+100),Math.max(256,h+100));f.globalAlpha=1;
+    for(let i=0;i<w*h/190;i++){f.fillStyle=R()<.55?`rgba(30,30,34,${R()*.32})`:`rgba(255,250,240,${R()*.26})`;const q=.8+R()*2.2;f.beginPath();f.ellipse(x+R()*w,y+R()*h,q,q*(.5+R()*.5),R()*3,0,7);f.fill()}
+    f.strokeStyle='#ffffff2e';f.lineWidth=2;f.strokeRect(x+3,y+4,w-5,h);f.strokeStyle='#00000038';f.strokeRect(x,y,w-3,h-3);
+    f.restore();
+  };
+  f.fillStyle='#46484a';f.fillRect(0,0,TW*T,TL*T);
+  for(let i=0;i<9000;i++){f.fillStyle=R()<.6?`rgba(15,15,18,${R()*.5})`:`rgba(190,190,190,${R()*.4})`;const q=1+R()*3;f.fillRect(R()*3.4*T,R()*TL*T,q,q)}
+  f.fillStyle='#504e4b';f.fillRect(3.4*T,0,TW*T,TL*T);
+  for(let r=0;r<TL;r+=3)slab(3.4*T,r*T,.6*T,3*T,[150,148,143],10);
+  for(let r=0;r<TL;r++)for(let c=4;c<13;c++)slab(c*T,r*T,T,T,((c>>1)+(r>>1))%2?[128,131,137]:[172,166,155],20);
+  for(let r=0;r<TL;r+=2)slab(13*T,r*T,3*T,2*T,[150,136,118],12);
+  for(let i=0;i<46;i++)stain((3.5+R()*12)*T,R()*TL*T,(.4+R()*1.5)*T,pick(['#2b26201c','#2b262026','#fff6e01a','#3a312522']));
+  for(let i=0;i<9;i++){const x=(4.2+R()*8.6)*T,y=(.5+R()*10.9)*T;f.save();f.translate(x,y);f.rotate(R()*6);
+    const leaf=()=>{f.beginPath();f.moveTo(-15,0);f.quadraticCurveTo(-4,-9,15,-1);f.quadraticCurveTo(0,8,-15,0)};
+    f.fillStyle='#0005';f.translate(3,3);leaf();f.fill();f.translate(-3,-3);
+    const a=f.createLinearGradient(-15,-6,15,6);a.addColorStop(0,'#5b3d22');a.addColorStop(1,pick(['#8c6233','#7a4a26','#94793f']));f.fillStyle=a;leaf();f.fill();
+    f.strokeStyle='#3b271699';f.lineWidth=1.2;f.beginPath();f.moveTo(-20,1);f.lineTo(13,-1);f.stroke();f.restore()}
+  f.drawImage(floor,0,0,TW*T,T,0,TL*T,TW*T,T);
+}
+
+/* ---------- 柴犬照片：同一張 864x1152 畫布，同一方向的腳位置一致 ---------- */
+const DOG={};
+const loadDog=Promise.all(['stuck','pull','loose','happy','flop','walk1','walk2','stand','brake','stuckF','pullF','looseF','walkF','standF','belly1','belly2','bun','bunF','rise','riseF','down','side','tug','tugF','walk2F','strideL','strideR'].map(async n=>{
+  let u=`dog/${n}.webp`;try{u=URL.createObjectURL(await(await fetch(u)).blob())}catch{} // blob 網址才保證能當 WebGL 貼圖
+  await new Promise((ok,no)=>{const i=new Image();i.onload=()=>{DOG[n]=i;ok()};i.onerror=no;i.src=u})}));
+const CX=385,CY=1000,Z=.53;             // 照片上對準畫面中心、落在地面的點，以及縮放
+// 每個姿勢：fam 變形方式、ring 牽繩接點、eyes 兩眼、paws 影子（最後一個是身體）、off 位移、img 借用哪張照片
+const SIT=[[400,1040,62,15],[588,970,60,14],[265,956,58,14],[455,868,60,14],[385,960,235,62]];
+const SITF=[[345,1036,60,15],[572,1000,58,14],[262,936,55,13],[492,880,55,13],[425,955,200,58]];
+const BELLY=[[300,960,170,75],[330,760,200,130],[430,560,230,150],[560,420,190,110],[380,700,300,260]];
+const E2=[463,345,577,343],EF=[406,362,522,362],BIG=[330,940,235,70],BIGF=[415,935,195,62];
+const POSE={
+  stuck:{fam:0,ring:[505,601],eyes:[471,344,582,332],paws:SIT},
+  pull:{fam:0,ring:[506,572],eyes:[471,340,581,330],paws:SIT},
+  loose:{fam:8,ring:[506,590],eyes:[451,328,564,325],paws:SIT},
+  riseL:{fam:8,mid:.06,img:'loose',ring:[506,590],eyes:[451,328,564,325],paws:SIT},
+  happy:{fam:0,ring:[505,601],eyes:[-999,0,-999,0],face:[531,338],paws:SIT},
+  bun:{fam:0,ring:[528,556],eyes:[461,338,575,327],paws:SIT},           // 拒否柴的肉包臉
+  bunF:{fam:3,ring:[437,560],eyes:[393,340,507,336],off:[-45,0],paws:SITF},
+  // 用力抗拒：屁股往後沉、前腳往前撐
+  tug:{fam:7,ring:[511,634],eyes:[489,449,600,443],off:[-50,-35],paws:[[552,1066,64,15],[770,974,64,14],[137,750,50,12],[430,880,330,90]]},
+  tugF:{fam:3,still:1,ring:[441,562],eyes:[399,355,510,352],off:[-60,-25],paws:[[430,1052,60,15],[680,1002,60,14],[262,932,55,13],[490,872,55,13],[440,955,215,58]]},
+  // 中間姿勢：只在過場閃過，不搖尾巴
+  rise:{fam:0,mid:.09,ring:[506,584],eyes:[466,338,578,325],paws:SIT},
+  riseF:{fam:3,mid:.09,ring:[437,592],eyes:[392,332,506,328],off:[-45,0],paws:SITF},
+  down:{fam:6,mid:.12,ring:[550,742],eyes:[522,560,626,550],off:[-50,20],paws:[[612,1004,62,15],[786,944,60,14],[196,808,55,13],[400,860,320,85]]},
+  side:{fam:6,mid:.13,zoom:1.2,ring:[612,762],eyes:[710,732,748,765],off:[-55,50],paws:[[425,952,50,12],[528,948,50,12],[90,890,60,13],[400,800,330,85]]},
+  flop:{fam:1,ring:[552,838],eyes:[495,728,605,725],off:[-50,150],paws:[[395,850,60,14],[565,866,110,16],[780,790,70,14],[150,680,60,13],[400,770,330,85]]},
+  walk1:{fam:2,ring:[490,608],eyes:E2,paws:[[398,1036,58,15],[145,840,48,12],[318,830,48,12],BIG]},
+  walk2:{fam:2,ring:[490,608],eyes:E2,paws:[[525,1015,60,15],[212,892,50,12],[238,815,45,11],BIG]},
+  stand:{fam:2,ring:[490,608],eyes:E2,paws:[[395,1036,60,15],[542,988,58,14],[145,842,48,12],[318,830,48,12],BIG]},
+  brake:{fam:2,ring:[488,610],eyes:[462,355,577,352],paws:[[388,1046,60,15],[532,1018,60,14],[130,880,50,12],[290,828,48,12],BIG]},
+  stuckF:{fam:3,ring:[437,592],eyes:[393,340,507,338],off:[-45,0],paws:SITF},
+  pullF:{fam:3,ring:[437,578],eyes:[393,330,509,326],off:[-45,0],paws:SITF},
+  looseF:{fam:3,ring:[437,580],eyes:[392,330,506,325],off:[-45,0],paws:SITF},
+  walkF:{fam:4,ring:[442,618],eyes:EF,off:[-45,0],paws:[[388,1036,58,15],[272,788,42,11],[432,842,46,11],BIGF]},
+  walk2F:{fam:4,ring:[441,618],eyes:EF,off:[-45,0],paws:[[510,1040,60,15],[272,856,42,11],[430,844,46,11],BIGF]},
+  up1F:{fam:4,img:'standF',leg:-.45,ring:[436,618],eyes:EF,off:[-45,0],paws:[[388,1036,58,15],[256,818,42,11],[430,842,46,11],BIGF]}, // 站姿照片把一隻前腳收一半
+  up2F:{fam:4,img:'standF',leg:.45,ring:[436,618],eyes:EF,off:[-45,0],paws:[[546,1018,58,15],[256,818,42,11],[430,842,46,11],BIGF]},
+  strideR:{fam:2,ring:[507,595],eyes:E2,paws:[[415,1030,58,15],[727,978,60,14],[83,858,46,12],[332,865,46,12],BIG]},
+  strideL:{fam:2,ring:[507,595],eyes:E2,paws:[[514,1056,58,15],[533,941,54,13],[83,858,46,12],[332,865,46,12],BIG]},
+  standF:{fam:4,ring:[436,618],eyes:EF,off:[-45,0],paws:[[388,1036,58,15],[546,1018,58,15],[256,818,42,11],[430,842,46,11],BIGF]},
+  belly1:{fam:5,mir:-1,ring:[330,955],eyes:[297,903,400,858],off:[-25,-5],paws:BELLY},
+  belly2:{fam:5,mir:-1,ring:[330,955],eyes:[290,905,398,860],off:[-25,-5],paws:BELLY}};
+const UPR=n=>POSE[n].fam===2||POSE[n].fam===4;
+// 面向：R 原照片、L 左右翻轉、F 正面；lay 躺著時是 flop 或 belly
+let dir='R',lay='';
+const turn=()=>{dir=pick(['R','L','F'].filter(d=>d!==dir))};
+// 畫面上實際的面向 seen 會比 dir 慢一點：轉身要先經過正面
+let seen='R',held=0;
+const flip=n=>(seen==='L'?-1:1)*(POSE[n].mir||1);
+const CHAIN=['up','rise','sit','down','side','belly'];
+const rank=n=>/^(walk|stand|stride|up|brake)/.test(n)?0:/^rise/.test(n)?1:n==='down'?3:n==='side'||n==='flop'?4:/^belly/.test(n)?5:2;
+// 從現在的姿勢往目標走一格，中間補上過場照片
+function toward(from,to){
+  const i=rank(from),j=rank(to),d=Math.sign(j-i);let k=i+d;
+  if(d&&k===2&&j!==2)k+=d;                              // 路過坐姿不停
+  if(d&&k!==j)return CHAIN[k]+(k!==1?'':seen==='F'?'F':s.mood==='loose'?'L':'');
+  if(j<3&&seen!==dir){
+    if(seen!=='F'&&dir!=='F'){seen='F';return j?(s.mood==='stuck'?'stuckF':'looseF'):'standF'}
+    seen=dir;
+  }
+  return to;
+}
+const headAt=n=>{const P=POSE[n],[a,b]=P.face||[(P.eyes[0]+P.eyes[2])/2,(P.eyes[1]+P.eyes[3])/2],[x,y]=P.off||[0,0];z=P.zoom||1;return[flip(n)*(a+x-CX)*z,(b+y-CY)*z]};
+
+/* ---------- 讓照片活起來：逐像素變形（座標都是 864x1152 照片上的位置） ---------- */
+const glc=mk(720,960), gl=glc.getContext('webgl',{premultipliedAlpha:true}), TEX={};
+let U=null;
+if(gl)try{
+  const sh=(t,c)=>{const o=gl.createShader(t);gl.shaderSource(o,c);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));gl.attachShader(P,o)};
+  const P=gl.createProgram();
+  sh(gl.VERTEX_SHADER,'attribute vec2 a;varying vec2 v;void main(){v=vec2((a.x+1.)*432.,(1.-a.y)*576.);gl_Position=vec4(a,0.,1.);}');
+  sh(gl.FRAGMENT_SHADER,`precision highp float;varying vec2 v;uniform sampler2D T;
+  uniform float flop,tail,breath,tongue,blink,sniff,legup,puff;uniform vec4 head,eyes;uniform vec2 ear;
+  vec2 rot(vec2 p,vec2 c,float a){p-=c;float s=sin(a),k=cos(a);return c+vec2(p.x*k+p.y*s,p.y*k-p.x*s);}
+  // hm：頭部範圍。下巴以上必須是 1，只在脖子漸變，不然歪頭時嘴會跟不上眼睛
+  float bump(vec2 p,vec2 c,vec2 r){p=(p-c)/r;return exp(-dot(p,p));}
+  void lid(inout vec2 q,vec2 e){
+    vec2 d=q-e;float b=blink*(1.-smoothstep(26.,44.,abs(d.x))),r=26.;
+    if(abs(d.y)<r)q.y=e.y+sign(d.y)*r*pow(abs(d.y)/r+1e-4,1.-b*.68);
+  }
+  void main(){
+    vec2 q=v;float hm,tm;vec2 neck,face,eL,eR,tp,mouth=vec2(530.,478.),nose=vec2(-900.);
+    if(flop<.5){
+      hm=(1.-smoothstep(505.,625.,q.y))*smoothstep(225.,345.,q.x);
+      neck=vec2(495.,515.);face=vec2(535.,375.);eL=vec2(372.,232.);eR=vec2(622.,212.);
+      tp=vec2(205.,715.);tm=smoothstep(0.,48.,-((q.x-235.)*.942+(q.y-570.)*.336))*smoothstep(505.,565.,q.y);
+      q.x-=(q.x-400.)*breath*.030*bump(v,vec2(400.,700.),vec2(260.,150.));
+      q.y+=breath*5.*bump(v,vec2(420.,600.),vec2(230.,120.));
+    }else if(flop>7.5){
+      hm=(1.-smoothstep(505.,625.,q.y))*smoothstep(225.,345.,q.x);
+      neck=vec2(485.,515.);face=vec2(509.,385.);nose=vec2(511.,404.);eL=vec2(366.,225.);eR=vec2(634.,205.);
+      tp=vec2(205.,565.);tm=smoothstep(0.,48.,-((q.x-215.)*.84+(q.y-560.)*.545))*smoothstep(430.,450.,q.y)*(1.-smoothstep(630.,665.,q.y));
+      q.y+=breath*5.*bump(v,vec2(420.,600.),vec2(230.,120.));
+    }else if(flop>6.5){
+      hm=(1.-smoothstep(585.,710.,q.y))*smoothstep(290.,390.,q.x);
+      neck=vec2(530.,610.);face=vec2(558.,480.);eL=vec2(365.,360.);eR=vec2(645.,340.);tp=vec2(-900.);tm=0.;
+      q.x-=(q.x-330.)*breath*.022*bump(v,vec2(330.,620.),vec2(240.,120.));
+    }else if(flop>5.5){
+      hm=tm=0.;neck=face=eL=eR=tp=vec2(-900.);
+    }else if(flop>4.5){
+      q=rot(q,vec2(330.,720.),head.x*.6);
+      hm=1.-smoothstep(.6,1.1,length((q-vec2(320.,870.))/vec2(210.,170.)));
+      neck=vec2(320.,720.);face=vec2(330.,840.);eL=eR=vec2(-900.);mouth=vec2(312.,785.);
+      tp=vec2(655.,425.);tm=smoothstep(640.,690.,q.x)*smoothstep(345.,385.,q.y);
+      q.x-=(q.x-380.)*breath*.030*bump(v,vec2(380.,520.),vec2(200.,170.));
+    }else if(flop>3.5){
+      hm=(1.-smoothstep(552.,675.,q.y))*smoothstep(290.,345.,q.x);
+      neck=vec2(465.,545.);face=vec2(465.,430.);eL=vec2(345.,250.);eR=vec2(595.,245.);mouth=vec2(466.,508.);
+      tp=vec2(370.,275.);tm=.6*(1.-smoothstep(195.,250.,q.y))*(1.-smoothstep(465.,500.,q.x))*smoothstep(50.,85.,distance(q,vec2(340.,258.)));
+      hm*=1.-tm;
+      q.x-=(q.x-430.)*breath*.024*bump(v,vec2(430.,640.),vec2(200.,130.));
+      if(q.y>760.)q.y+=(q.y-760.)*.24*(legup>0.?legup*smoothstep(300.,325.,q.x)*(1.-smoothstep(422.,440.,q.x)):-legup*smoothstep(470.,488.,q.x));
+    }else if(flop>2.5){
+      hm=1.-smoothstep(500.,620.,q.y);
+      neck=vec2(450.,520.);face=vec2(447.,395.);nose=vec2(447.,400.);eL=vec2(322.,235.);eR=vec2(580.,222.);
+      tp=vec2(238.,680.);tm=.5*smoothstep(0.,34.,-((q.x-240.)*.93+(q.y-590.)*.37))*smoothstep(520.,570.,q.y)*(1.-smoothstep(690.,725.,q.y));
+      q.x-=(q.x-450.)*breath*.030*bump(v,vec2(450.,690.),vec2(200.,140.));
+      q.y+=breath*5.*bump(v,vec2(450.,600.),vec2(200.,120.));
+    }else if(flop>1.5){
+      hm=(1.-smoothstep(530.,655.,q.y))*smoothstep(318.,372.,q.x);
+      neck=vec2(495.,530.);face=vec2(522.,410.);mouth=vec2(521.,482.);eL=vec2(402.,250.);eR=vec2(622.,240.);
+      tp=vec2(240.,385.);tm=smoothstep(0.,42.,388.-q.y)*(1.-smoothstep(308.,340.,q.x));
+      q.x-=(q.x-330.)*breath*.022*bump(v,vec2(330.,580.),vec2(260.,130.));
+      q.y+=breath*4.*bump(v,vec2(300.,560.),vec2(260.,120.));
+    }else{
+      hm=1.-smoothstep(.62,1.1,length((q-vec2(545.,715.))/vec2(190.,190.)));
+      neck=vec2(530.,640.);face=vec2(550.,760.);eL=vec2(415.,620.);eR=vec2(665.,605.);
+      tp=vec2(170.,445.);tm=smoothstep(0.,42.,(490.-(q.x-85.)*.58-q.y)*.865)*(1.-smoothstep(205.,250.,q.x));
+      q.y+=breath*11.*bump(v,vec2(330.,470.),vec2(190.,120.));
+    }
+    q=rot(q,tp,tail*tm);
+    // 尾巴擺動時別把背上的毛也帶出來
+    if(flop<.5&&tail!=0.&&tm>0.&&q.y<625.&&(q.x-235.)*.942+(q.y-570.)*.336>(q.y<594.?-16.:3.))q=vec2(-99.);
+    q=rot(q-head.yz*hm,neck,head.x*hm);
+    q.x-=head.w*.8*hm*(1.-smoothstep(.7,1.35,length((q-face-vec2(0.,20.))/vec2(165.,185.)))); // 眼鼻嘴整塊一起平移，嘴才不會歪
+    // 臉頰肉往兩邊鼓、往上擠
+    if(flop<.5||flop>6.5||(flop>2.5&&flop<3.5)){
+      vec2 c=face+vec2(-4.,55.);float b=bump(q,c,vec2(175.,115.));
+      q.x-=(q.x-c.x)*puff*b;q.y+=puff*60.*bump(q,c+vec2(0.,55.),vec2(150.,60.));
+    }
+    q.y-=sniff*bump(q,nose,vec2(40.,28.));
+    q=rot(q,eL+vec2(22.,55.),ear.x*(1.-smoothstep(38.,92.,distance(q,eL))));
+    q=rot(q,eR+vec2(-14.,58.),ear.y*(1.-smoothstep(38.,92.,distance(q,eR))));
+    lid(q,eyes.xy);lid(q,eyes.zw);
+    q.y-=tongue*bump(q,mouth,vec2(75.,34.));
+    gl_FragColor=texture2D(T,q/vec2(864.,1152.));
+  }`);
+  gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P));gl.useProgram(P);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const l=gl.getAttribLocation(P,'a');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+  U={};for(const n of['flop','tail','breath','tongue','blink','sniff','legup','puff','head','eyes','ear'])U[n]=gl.getUniformLocation(P,n);
+}catch(e){U=null;console.warn(e)}
+// 頭是四個彈簧（歪頭、左右、上下、轉臉），被扯會晃過頭再彈回來
+const hd=[0,0,0,0],hv=[0,0,0,0],an={tail:0,amp:0,ph:0,blink:0,bt:9,next:1.5,ear:[0,0],et:[9,9],en:1,look:0,ln:0,no:0,wide:0,pop:0,pv:0,sq:0,sx:0,sy:0,te:0,lx:0};
+let dust=[];
+const walk={up:false,n:0,to:0,brake:0};   // up 站著、n 走到第幾步、to 要走到第幾步、brake 煞車剩餘秒數
+const poseNow=t=>{
+  const m=s.mood,f=walk.n%1,F=dir==='F';
+  if(m==='happy')return'happy';
+  if(lay)return lay==='flop'?'flop':t*3.2%1<.5?'belly1':'belly2';
+  if(m==='loose'&&walk.up){                               // 一步的分格：側面是抬腳、跨出、收回；正面是半抬、抬高、半放、收回
+    const a=walk.n&1;
+    if(walk.to<=walk.n)return F?'standF':'stand';
+    if(F)return f<.2||f>=.6&&f<.8?(a?'up2F':'up1F'):f<.6?(a?'walk2F':'walkF'):'standF';
+    return f<.36?(a?'walk2':'walk1'):f<.74?(a?'strideL':'strideR'):'stand';
+  }
+  if(m==='stuck'&&walk.brake>0&&!F&&pull<.1)return'brake';
+  return(m!=='stuck'?m:an.sq>.86?'tug':an.sq>.5?'bun':an.sq>.12?'pull':m)+(F?'F':'');
+};
+function live(dt,t){
+  const m=s.mood,st=m==='stuck'&&!lay,lo=m==='loose',ha=m==='happy',fl=!!lay&&!ha,be=fl&&lay==='belly';
+  walk.brake-=dt;held-=dt;
+  // 抗拒程度 sq：不走時一直擠著肉包臉（.7），一拉就整隻往後撐（1）；te 是繩子的緊度，不走時全程繃直
+  const sq=!st?0:pull>.1||s.phase==='menu'&&Math.sin(t*1.3)>-.2?1:.7;an.sq=an.sq<sq?Math.min(sq,an.sq+dt*7):Math.max(sq,an.sq-dt*(st?.35:6));
+  an.te+=((st?1:lo&&walk.up?.35:0)-an.te)*Math.min(1,dt*(st?14:6));
+  an.lx+=((st?(dir==='F'?.1:flip('stuck')*.27):0)-an.lx)*Math.min(1,dt*9);   // 繩子往狗面對的方向拉
+  an.sx*=Math.exp(-dt*13);an.sy*=Math.exp(-dt*13);
+  if(!lo){if(walk.up&&st)walk.brake=.7;walk.up=false;walk.to=walk.n=Math.round(walk.n)}
+  walk.n=Math.min(walk.to,walk.n+dt*6.5);hop=walk.n%1;side=walk.n&1?-1:1;
+  if((an.ln-=dt)<0){an.look=lo?(an.look>0?-1:1)*(.7+R()*.3):R()*2-1;an.ln=lo?.45+R()*.4:.8+R()*1.6}
+  an.no=Math.max(0,an.no-dt);
+  const g4=[lo?an.look*(walk.up?.08:.17):ha?Math.sin(t*5)*.075:be?Math.sin(t*6)*.09+shake*.06*side:fl?an.look*.03:an.look*.05+pull*.05,
+    lo?an.look*8:ha?Math.sin(t*5)*5:an.look*3,
+    st?pull*13+Math.sin(t*2.4)*2:ha?Math.sin(t*10)*4:fl?Math.sin(t*1.7)*3:-5,
+    (lo?an.look*20:ha?0:an.look*15)+Math.sin(an.no*24)*26*Math.min(1,an.no*2.5)];
+  for(let i=0;i<4;i++){hv[i]+=((g4[i]-hd[i])*190-hv[i]*13)*dt;hd[i]+=hv[i]*dt}
+  an.amp+=((lo?.24:ha?.3:be?.28:fl?.1:.045)-an.amp)*Math.min(1,dt*6);an.ph+=dt*(lo?17:ha?20:be?12:fl?5:2.6);
+  an.tail=(fl&&!be?Math.max(0,Math.sin(an.ph)):Math.sin(an.ph))*an.amp;
+  if((an.next-=dt)<0){an.bt=0;an.next=R()<.25?.3:1.3+R()*2.6}
+  an.bt+=dt/(fl?.5:.2);an.wide+=((lo?-.32:0)-an.wide)*Math.min(1,dt*10);
+  an.blink=Math.max(an.wide,an.bt<1?Math.sin(an.bt*Math.PI):an.wide);
+  if((an.en-=dt)<0){an.et[R()*2|0]=0;an.en=.5+R()*2}
+  for(const i of[0,1]){an.et[i]+=dt/.35;an.ear[i]=(an.et[i]<1?Math.sin(an.et[i]*Math.PI*4)*(1-an.et[i])*.26:0)+(st?(i?1:-1)*pull*.12:0)}
+  an.pv+=(-an.pop*260-an.pv*15)*dt;an.pop+=an.pv*dt;
+  for(const d of dust){d.a+=dt/.55;d.x+=d.vx*dt;d.y+=d.vy*dt}dust=dust.filter(d=>d.a<1);
+}
+const puff=n=>{for(let i=0;i<n;i++){const [x,y]=pick(POSE[pose].paws.slice(0,-1));dust.push({x:x+(R()-.5)*50,y:y+8,vx:(R()-.5)*170,vy:-20-R()*60,r:16+R()*22,a:0})}};
+function moving(name,t){
+  const n=POSE[name].img||name;
+  if(!U||calm||gl.isContextLost())return DOG[n]; // 不支援 WebGL 或使用者要求減少動態時，顯示原照片
+  try{
+    if(!TEX[n]){
+      TEX[n]=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,TEX[n]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,DOG[n]);
+      for(const [k,v] of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    }
+    gl.bindTexture(gl.TEXTURE_2D,TEX[n]);const fam=POSE[name].fam,fl=fam===1,ha=n==='happy',go=UPR(name)&&n!=='brake',lk=n==='loose'||n==='looseF';
+    gl.uniform1f(U.flop,fam);gl.uniform1f(U.tail,POSE[name].mid||POSE[name].still?0:an.tail);
+    gl.uniform1f(U.puff,/^(bun|pull|tug)/.test(n)?(n[0]==='t'?.06+pull*.08:n[0]==='b'?Math.max(0,an.sq-.5)*.26:an.sq*.3)+Math.sin(t*38)*shake*.05:0);gl.uniform1f(U.breath,Math.sin(t*(ha?9:fl?1.7:go?8:fam===5?6:lk?5:2.6)));
+    gl.uniform1f(U.tongue,ha?Math.sin(t*15)*7:go||fam===5?Math.sin(t*13)*4:0);gl.uniform1f(U.blink,fam===6?0:an.blink);gl.uniform1f(U.legup,POSE[name].leg||0);gl.uniform1f(U.sniff,lk?Math.sin(t*26)*3*Math.max(0,Math.sin(t*3)):0);
+    gl.uniform4f(U.head,...hd);gl.uniform4f(U.eyes,...POSE[name].eyes);gl.uniform2f(U.ear,...an.ear);
+    gl.drawArrays(gl.TRIANGLES,0,3);return glc;
+  }catch(e){U=null;console.warn(e);return DOG[n]}
+}
+
+/* ---------- 遊戲規則 ---------- */
+const GOAL=30, LOOSE=['有鴿子！','聞到香腸了','隔壁貓路過','那是麵包店嗎','聽到塑膠袋','阿姨誇牠可愛'], STUCK=['柴犬的固執','本柴不走','地板有黏性','再坐五分鐘','假裝沒聽到','家？哪個家'];
+let s={phase:'menu',dist:0,time:0,snacks:3,anger:0,mood:'stuck',left:2,age:0};
+let pull=0,hop=0,shake=0,shown=0,pose='stuck',was='stuck',side=1,fade=1,W=0,H=0,D=1,best=null;
+try{best=+localStorage.getItem('shiba-best')||null}catch{}
+function say(t){const c=$('cap'),e=c.firstElementChild;if(e.textContent===t)return;e.textContent=e.dataset.t=t;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}
+function mood(m,sec,t){
+  if(m==='loose'&&s.mood!==m)turn();                 // 每次分心都換個方向看
+  lay=m==='flop'?pick(['flop','belly']):m==='stuck'&&s.mood==='loose'&&R()<.25?'belly':'';
+  if(lay==='belly')t=m==='flop'?'翻肚耍賴':'不走，摸肚肚';
+  s.mood=m;s.left=sec;s.age=0;if(t)say(t)}
+function start(){s={phase:'play',dist:0,time:0,snacks:3,anger:0,mood:'stuck',left:1.6,age:0};shown=0;lay='';turn();say('柴犬的固執');ui();$('pull').focus({preventScroll:true})}
+function tug(){
+  if(s.phase!=='play')return;
+  pull=1;
+  if(s.mood==='flop'){beep(90,.08,'triangle');return}
+  if(s.mood==='loose'){s.dist+=.45;walk.up=true;walk.to=Math.min(walk.to+1,Math.floor(walk.n)+2);hv[2]-=60;puff(1);beep(330+s.dist*9,.09,'triangle')}
+  else{
+    shake=1;side=-side;hv[2]+=190;hv[0]+=side*1.5;puff(1);                           // 固執時完全拉不動，只會累積火氣
+    if(s.age>.25)s.anger+=17;          // 剛變臉的 0.25 秒不罰
+    beep(130,.1,'sawtooth');
+    if(s.anger>=100){s.anger=0;s.dist=Math.max(0,s.dist-2);mood('flop',2.2,'融化成麻糬');bark(2)}
+  }
+  if(s.dist>=GOAL)win();
+}
+function treat(){
+  if(s.phase!=='play'||!s.snacks||s.mood==='flop')return;
+  s.snacks--;s.anger=Math.max(0,s.anger-50);mood('loose',2.6,'零食！走走走');bark(1);ui();
+}
+function win(){
+  s.dist=GOAL;s.phase='win';s.mood='happy';lay='';if(dir==='F')turn();say('終於到家！');bark(3);
+  const t=+s.time.toFixed(1),rec=!best||t<best;if(rec){best=t;try{localStorage.setItem('shiba-best',t)}catch{}}
+  $('msg').textContent=`花了 ${t} 秒。`+(t<32?'你根本是柴犬翻譯機。':t<50?'鄰居都看完了，但有到家。':'天都黑了，下次抱回來比較快。');
+  $('best').textContent=rec?'新的最快紀錄！':`最快紀錄 ${best} 秒`;$('best').hidden=false;rest(3);ui();
+}
+function rest(n){                                         // 到家後鎖住按鈕 n 秒，免得連點「拉」時誤觸重來
+  const b=$('go');b.disabled=n>0;b.className=n?'wait':'ready';b.textContent=n?`柴犬喘口氣… ${n}`:'再遛一次';
+  if(n)setTimeout(rest,1000,n-1);
+}
+function step(dt){
+  if(s.phase!=='play')return;
+  s.time+=dt;s.age+=dt;s.left-=dt;s.anger=Math.max(0,s.anger-13*dt);
+  if(s.left<=0){
+    const f=s.dist/GOAL;                // 越接近家，分心越短
+    if(s.mood==='stuck')mood('loose',1.7-.6*f+R()*.5,pick(LOOSE)),beep(660,.1,'sine');
+    else mood('stuck',1.2+R()*1.6,pick(STUCK));
+  }
+}
+function ui(){$('ctl').hidden=s.phase!=='play';$('menu').hidden=s.phase==='play';$('sn').textContent=s.snacks;$('snack').disabled=!s.snacks}
+function hud(){
+  $('left').textContent=s.phase==='win'?'到家了':`離家 ${Math.ceil(GOAL-s.dist)} 公尺`;$('time').textContent=s.time.toFixed(1)+' 秒';
+  $('pb').style.transform=`scaleX(${s.dist/GOAL})`;$('ab').style.transform=`scaleX(${s.anger/100})`;
+}
+
+/* ---------- 音效 ---------- */
+let ac,on=true;
+function tone(f,f2,d,type,v,at=0){if(!on||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d)}
+const beep=(f,d,t)=>tone(f,f*1.3,d,t,.09), bark=n=>{for(let i=0;i<n;i++){tone(620,210,.13,'sawtooth',.13,i*.2);tone(310,120,.13,'square',.06,i*.2)}};
+const wake=()=>{try{ac??=new(window.AudioContext||webkitAudioContext)();ac.resume().catch(()=>{})}catch{}};
+
+/* ---------- 畫面 ---------- */
+function size(){D=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*D;cv.height=H*D}
+function draw(t){
+  g.setTransform(1,0,0,1,0,0);
+  const S=W*D/410*1.4,fy=.565*H*D,hy=fy-692*S,K=17103*S,w=W*D,h=H*D;
+  for(let y=0;y<h;y+=2){
+    const d=y-hy,px=55/692*d,z=K/d,z2=K/(d+2);
+    let v=((z2-shown*3)%TL+TL)%TL;
+    const sw=w/px;g.drawImage(floor,(TW/2-sw/2)*T,v*T,sw*T,Math.max(1,(z-z2)*T),0,y,w,2);
+  }
+  let a=g.createLinearGradient(0,0,0,h);a.addColorStop(0,'#10141a99');a.addColorStop(.28,'#10141a10');a.addColorStop(.6,'#f4f6ff14');a.addColorStop(1,'#10141a88');g.fillStyle=a;g.fillRect(0,0,w,h);
+  const k=Math.min(w/500,(fy-74*D)/450),m=s.mood,lift=calm?0:Math.sin(hop*Math.PI)*11,jx=calm?0:Math.sin(t*70)*shake*3+(/^tug/.test(pose)?Math.sin(t*47)*.9:0);  // 撐住時全身微微發抖
+  const p=pull,br=calm?0:Math.sin(t*2.4)*.004,name=poseNow(t);
+  if(m!==was){an.pv-=2.2;an.bt=0;an.ln=0;if(m==='stuck'&&!lay)an.no=.9;was=m} // 變臉：蹲一下、眨眼；變臭臉還會甩頭說不要
+  if(calm){pose=name;seen=dir}
+  else if(held<=0){
+    const a=headAt(pose),n=toward(pose,name);
+    if(n!==pose){
+      const b=headAt(n);an.sx+=(a[0]-b[0])*.75;an.sy+=(a[1]-b[1])*(rank(n)>2?.35:.75);   // 頭從舊位置滑到新位置，不瞬移
+      if(POSE[n].fam===1||n!==name)fade=0;
+      pose=n;held=POSE[n].mid||(n!==name?.08:0);
+    }
+  }
+  const Q=POSE[pose],flop=Q.fam===1||Q.fam===5,[dx,dy]=Q.off||[0,0],ox=dx-CX,oy=dy-CY,z=k*Z*(Q.zoom||1),bx=w*.5+(jx+an.sx*Z)*k,ay=an.sy*Z*k,fx=flip(pose);
+  const at=([x,y])=>[bx+fx*(x+ox)*z,fy+(y+oy)*z-lift*k+ay];
+  const ready=DOG[Q.img||pose];
+  if(ready){
+    // 接地陰影：腳掌邊緣深、身體底下淡
+    for(const [x,y,rx,ry] of Q.paws){
+      g.save();g.translate(bx+fx*(x+ox+6)*z,fy+(y+oy)*z+(rank(pose)>2?ay:0));g.scale(rx*z*1.25,ry*z*1.5);
+      const big=rx>200,o=(big?.5:.6)*(1-lift/11*.3);a=g.createRadialGradient(0,0,0,0,0,1);
+      a.addColorStop(0,`rgba(14,13,16,${o})`);a.addColorStop(.5,`rgba(14,13,16,${o*.62})`);a.addColorStop(1,'rgba(14,13,16,0)');g.fillStyle=a;g.fillRect(-1,-1,2,2);g.restore();
+    }
+    if(flop)leash();
+    const body=n=>{
+      const F=flop;
+      g.save();g.translate(bx,fy-lift*k+ay);g.scale(z*fx,z);
+      const air=calm?0:Math.sin(hop*Math.PI),e=calm?0:an.pop;
+      if(!calm)g.rotate(n==='happy'?Math.sin(t*7)*.018:side*(air*.016+shake*.012));
+      g.scale(1-air*.008-e*.6,1+air*.014+e);
+      g.scale(1+(F?.05*(1-fade):0),1+br+(F?-.1*(1-fade):0)-(/^(pull|bun|tug)/.test(n)?p*.012:0));
+      g.drawImage(moving(n,t),ox,oy,864,1152);g.restore();
+    };
+    body(pose);                        // 直接切換，不淡入：疊影會出現兩對耳朵
+    if(!flop)leash();
+    for(const d of calm?[]:dust){const x=w*.5+fx*(d.x+ox)*z,y=fy+(d.y+oy)*z,r=d.r*z*(1+d.a*1.6);a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,`rgba(214,205,190,${.42*(1-d.a)})`);a.addColorStop(1,'rgba(214,205,190,0)');g.fillStyle=a;g.fillRect(x-r,y-r,r*2,r*2)}
+  }
+  function leash(){
+    const [x0,y0]=at(Q.ring),te=Math.max(p,an.te),x1=(.48+an.lx)*w,y1=h+20,slack=(1-te)*(w*.1+(calm?0:Math.sin(t*1.6)*4)),buzz=calm?0:Math.sin(t*83)*te*(.5+shake*3)*D,thin=1-te*.22,N=30,L=[],RR=[],C=[];
+    for(let i=0;i<=N;i++){const u=i/N,x=x0+(x1-x0)*u+Math.sin(u*Math.PI)*slack+Math.sin(u*Math.PI)*buzz,y=y0+(y1-y0)*u,q=(2.6+u*7)*k*thin;L.push([x-q,y]);RR.unshift([x+q,y]);C.push([x,y])}
+    const rope=(ox,oy)=>{g.beginPath();[...L,...RR].forEach(([x,y],i)=>i?g.lineTo(x+ox,y+oy):g.moveTo(x+ox,y+oy));g.closePath()};
+    const mid=(o,c,wd)=>{g.strokeStyle=c;g.lineWidth=wd;g.beginPath();C.forEach(([x,y],i)=>g.lineTo(x+o*(2.6+i/N*7)*k*thin,y));g.stroke()};
+    // 影子只落在地上，離狗越近越淡
+    a=g.createLinearGradient(0,fy,0,h);a.addColorStop(0,'#0000');a.addColorStop(.35,'#0000003d');a.addColorStop(1,'#00000022');
+    g.fillStyle=a;for(const o of[8,11,14]){g.globalAlpha=.5;rope(o*k,6*k);g.fill()}g.globalAlpha=1;
+    g.lineCap='butt';g.lineJoin='round';
+    a=g.createLinearGradient(0,y0,0,h);a.addColorStop(0,'#3c3e42');a.addColorStop(1,'#54575c');g.fillStyle=a;rope(0,0);g.fill();
+    mid(-.6,`rgba(255,255,255,${.14+te*.24})`,(1.6+te)*k);mid(.72,'#00000059',2.2*k);
+    g.setLineDash([3.2*k,2.2*k]);mid(-.45,'#d9dbdd66',.9*k);mid(.45,'#d9dbdd4d',.9*k);
+    g.setLineDash([1*k,1.6*k]);mid(0,'#0000002b',6*k);g.setLineDash([]);
+    if(flop)return;
+    g.save();g.translate(x0,y0);g.rotate(Math.atan2(x0-x1,y1-y0));   // 扣環順著繩子的方向
+    a=g.createLinearGradient(-4*k,0,4*k,0);a.addColorStop(0,'#6b6b69');a.addColorStop(.35,'#eceae4');a.addColorStop(.6,'#a5a39d');a.addColorStop(1,'#4d4c4a');
+    g.strokeStyle=a;g.lineWidth=2*k;g.beginPath();g.ellipse(0,0,3.4*k,5*k,0,0,7);g.stroke();
+    g.fillStyle=a;g.beginPath();g.roundRect(-3.6*k,4*k,7.2*k,15*k,2.4*k);g.fill();g.fillStyle='#0004';g.fillRect(-3.6*k,8*k,7.2*k,1.2*k);g.restore();
+  }
+  // 情緒記號
+  g.lineCap='round';g.lineWidth=7*k;const [ex,ey]=at([705,185]);
+  if(m==='loose'){g.strokeStyle='#ffe81f';for(const r of[-.15,.35,.85]){g.beginPath();g.moveTo(ex+Math.sin(r)*10*k,ey-Math.cos(r)*10*k);g.lineTo(ex+Math.sin(r)*36*k,ey-Math.cos(r)*36*k);g.stroke()}}
+  else if(m==='stuck'&&!lay&&s.anger>45){g.strokeStyle='#ff4a2e';for(let i=0;i<4;i++){g.save();g.translate(ex,ey);g.rotate(i*Math.PI/2);g.beginPath();g.moveTo(5*k,18*k);g.quadraticCurveTo(5*k,5*k,18*k,5*k);g.stroke();g.restore()}}
+  else if(m==='happy'){g.fillStyle='#ff5c77';for(let i=0;i<5;i++){const u=(t*.35+i/5)%1,x=bx+Math.sin(i*2.4)*165*k,y=fy-(170+u*260)*k,q=16*k*Math.sin(u*Math.PI);g.beginPath();g.moveTo(x,y+q);g.bezierCurveTo(x-q*2,y-q*.4,x-q*.8,y-q*1.5,x,y-q*.5);g.bezierCurveTo(x+q*.8,y-q*1.5,x+q*2,y-q*.4,x,y+q);g.fill()}}
+}
+let last=0;
+function loop(ms){
+  const raw=(ms-last)/1000||0,dt=Math.min(.05,raw);last=ms;step(Math.min(.25,raw)); // 規則走真實時間，切到背景才暫停
+ 
+  pull=Math.max(0,pull-dt*4);shake=Math.max(0,shake-dt*4);
+  shown+=(s.dist-shown)*Math.min(1,dt*9);fade=Math.min(1,fade+dt*16);
+  live(dt,ms/1000);hud();draw(ms/1000);requestAnimationFrame(loop);
+}
+// 按下立刻反應；鍵盤觸發的 click（detail 為 0）也算
+const press=(b,fn)=>{b.addEventListener('pointerdown',e=>{if(e.button)return;wake();fn()});b.addEventListener('click',e=>{if(!e.detail){wake();fn()}})};
+press($('pull'),tug);press($('snack'),treat);
+$('go').addEventListener('click',()=>{wake();start()});
+$('snd').addEventListener('click',()=>{on=!on;$('snd').setAttribute('aria-pressed',on)});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+const ro=new ResizeObserver(size);ro.observe(cv);size();
+const boot=d=>{if(d?.phase==='play'){s=d;shown=s.dist;if(s.mood==='flop')lay='flop'}ui();requestAnimationFrame(loop)};
+$('go').disabled=true;$('go').textContent='柴犬趕來中…';
+loadDog.then(()=>{$('go').disabled=false;$('go').textContent='牽起繩子'},()=>{$('go').textContent='載入失敗，請重新整理'});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>s);
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
