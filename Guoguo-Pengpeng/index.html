@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>果果碰碰</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html{overscroll-behavior:none}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;background:#f3d9a4;color:#4a2c0a;font:16px/1.4 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+header{padding:6px 14px;text-align:center}
+main{flex:1;min-height:0;width:100%;display:grid;place-items:center;position:relative;container-type:size}
+canvas{display:block;width:min(100cqw,56.25cqh);height:auto;aspect-ratio:9/16;outline:0;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#f3d9a4;padding:20px}
+#load p{margin:0}
+#load{justify-items:center}
+#notice{max-width:320px;margin-top:20px!important;font-size:14px}
+progress{width:min(280px,70vw);height:14px;accent-color:#c4510f}
+[hidden]{display:none!important}
+/* 橫放手機或很矮的視窗：空間全部留給遊戲 */
+@media(max-height:560px){header{display:none}}
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<header>瞄準後放開就丟下，相同水果相碰會合成</header>
+<main>
+<canvas id="canvas" width="720" height="1280" tabindex="0">瀏覽器不支援 canvas</canvas>
+<div id="load"><p id="msg" role="status">載入遊戲中，第一次約需下載 12～35 MB</p><progress id="bar" max="1" value="0"></progress><p id="notice">玩法參考《西瓜遊戲》（Suika Game）的非營利練習作品，與原作及其開發商無關。圖像與聲音皆為自製。</p></div>
+</main>
+<script>
+// 切到其他分頁或 App 時，遊戲會自動停住，但音樂不會，所以一併暫停。
+{
+	const contexts = [];
+	const Base = window.AudioContext || window.webkitAudioContext;
+	if (Base) {
+		window.AudioContext = class extends Base {
+			constructor(...args) {
+				super(...args);
+				contexts.push(this);
+			}
+		};
+		document.addEventListener('visibilitychange', () => {
+			for (const context of contexts) {
+				(document.hidden ? context.suspend() : context.resume()).catch(() => {});
+			}
+		});
+	}
+}
+</script>
+<script src="index.js"></script>
+<script>
+{
+	const el = (id) => document.getElementById(id);
+	const fail = (error) => {
+		el('load').hidden = false;
+		el('bar').hidden = true;
+		el('msg').textContent = '無法啟動遊戲：' + (error && error.message || error);
+	};
+	el('canvas').addEventListener('contextmenu', (event) => event.preventDefault());
+	try {
+		const missing = Engine.getMissingFeatures({ threads: false });
+		if (missing.length) {
+			fail('瀏覽器缺少 ' + missing.join('、'));
+		} else {
+			new Engine({"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":2191468,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+				canvas: el('canvas'),
+				onProgress: (current, total) => {
+					if (total > 0) {
+						el('bar').value = current / total;
+					}
+				},
+			}).then(() => { el('load').hidden = true; }, fail);
+		}
+	} catch (error) {
+		fail(error);
+	}
+}
+</script>
+</body>
+</html>
+
